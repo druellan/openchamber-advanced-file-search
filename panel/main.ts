@@ -228,6 +228,49 @@ function mountIconButton(root: HTMLElement, svgHtml: string, title: string, onCl
   };
 }
 
+const SYNTAX_KEYWORDS = new Set([
+  "as", "async", "await", "break", "case", "catch", "class", "const", "continue", "default", "do", "else",
+  "enum", "export", "extends", "false", "final", "finally", "for", "from", "function", "if", "implements",
+  "import", "in", "interface", "let", "new", "null", "package", "private", "protected", "public", "return",
+  "static", "struct", "super", "switch", "this", "throw", "true", "try", "type", "typeof", "undefined",
+  "using", "var", "void", "while", "with", "yield", "def", "del", "elif", "except", "global", "lambda",
+  "nonlocal", "not", "or", "pass", "raise", "and", "print", "require", "include", "namespace", "echo",
+]);
+
+const SYNTAX_TYPES = new Set([
+  "array", "bool", "boolean", "byte", "char", "double", "float", "int", "integer", "long", "number",
+  "object", "short", "string", "void", "bigint", "symbol", "any", "unknown", "never", "map", "set",
+]);
+
+function appendSyntaxText(root: HTMLElement, text: string): void {
+  const pattern = /(\/\/.*$|\/\*.*?\*\/|#[^\n]*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b(?:0x[\da-f]+|\d+(?:\.\d+)?)\b|\b[A-Za-z_$][\w$]*\b|[{}()[\].,;:+\-*/%=!<>&|?]+)/gi;
+  let cursor = 0;
+
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index;
+    if (index > cursor) root.append(document.createTextNode(text.slice(cursor, index)));
+
+    const token = match[0];
+    let className = "syntax-variable";
+
+    if (token.startsWith("//") || token.startsWith("/*") || token.startsWith("#")) className = "syntax-comment";
+    else if (token.startsWith("'") || token.startsWith('"') || token.startsWith("`")) className = "syntax-string";
+    else if (/^(?:0x[\da-f]+|\d+(?:\.\d+)?)$/i.test(token)) className = "syntax-number";
+    else if (/^[{}()[\].,;:+\-*/%=!<>&|?]+$/.test(token)) className = "syntax-operator";
+    else if (SYNTAX_KEYWORDS.has(token.toLowerCase())) className = "syntax-keyword";
+    else if (SYNTAX_TYPES.has(token.toLowerCase())) className = "syntax-type";
+    else if (text.slice(index + token.length).trimStart().startsWith("(")) className = "syntax-function";
+
+    const span = document.createElement("span");
+    span.className = className;
+    span.textContent = token;
+    root.append(span);
+    cursor = index + token.length;
+  }
+
+  if (cursor < text.length) root.append(document.createTextNode(text.slice(cursor)));
+}
+
 function sanitizeText(text: string): Node[] {
   const nodes: Node[] = [];
   let i = 0;
@@ -298,7 +341,7 @@ function addResultRow(filePath: string, lineNumber: number, lineText: string, st
   const matchLine = document.createElement("div");
   matchLine.className = "match-line";
   if (windowStart > 0) matchLine.append(document.createTextNode("…"));
-  for (const node of sanitizeText(beforeText)) matchLine.append(node);
+  appendSyntaxText(matchLine, beforeText);
   const highlight = document.createElement("span");
   highlight.className = "highlight";
   for (const node of sanitizeText(trimmedLine.slice(adjustedStart, adjustedStart + displayedMatchLength))) highlight.append(node);
@@ -310,7 +353,7 @@ function addResultRow(filePath: string, lineNumber: number, lineText: string, st
     truncatedMarker.title = `Full match is ${adjustedLength} characters long`;
     matchLine.append(truncatedMarker);
   }
-  for (const node of sanitizeText(afterText)) matchLine.append(node);
+  appendSyntaxText(matchLine, afterText);
   if (windowEnd < trimmedLine.length) matchLine.append(document.createTextNode("…"));
   matchCell.append(matchLine);
 

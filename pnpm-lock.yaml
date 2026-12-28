@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@openchamber/sdk':
-        specifier: ^1.24.2
-        version: 1.24.2
+        specifier: ^2.12.0
+        version: 2.12.1
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -176,8 +176,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@openchamber/sdk@1.24.2':
-    resolution: {integrity: sha512-UgzW6PUOUb3MUehEbb/fA64pW/3D9kTr7k18a/24ECnQ/OkRyle09wj+pXGX/IiKxYeJCnv0Y3G27R6oZP9PjQ==}
+  '@openchamber/sdk@2.12.1':
+    resolution: {integrity: sha512-CltdqFz1krhTEZCGYcWkPFIhgiZojs/M2QcfRgx7EUHKy5SmZU0Dk67UcwLQ+uLzlsr/QKLuxIZEv37yN+e8kQ==}
     hasBin: true
 
   esbuild@0.28.2:
@@ -273,7 +273,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@openchamber/sdk@1.24.2':
+  '@openchamber/sdk@2.12.1':
     dependencies:
       zod: 4.6.7
 

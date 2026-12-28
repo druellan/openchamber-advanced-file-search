@@ -1,11 +1,15 @@
 import { connectHost } from "@openchamber/sdk";
 import {
   applyHostReady,
+  GUEST_UI_LOOK_CSS,
   mountButton,
   mountCheckbox,
   mountEmpty,
   mountSearchField,
   mountSpinner,
+  mountSwitch,
+  mountTextField,
+  mountProgress,
 } from "@openchamber/sdk/ui";
 
 const searchFieldSlot = document.querySelector("#searchFieldSlot") as HTMLElement;
@@ -14,10 +18,13 @@ const stopBtnSlot = document.querySelector("#stopBtnSlot") as HTMLElement;
 const clearBtnSlot = document.querySelector("#clearBtnSlot") as HTMLElement;
 const regexSlot = document.querySelector("#regexSlot") as HTMLElement;
 const caseSlot = document.querySelector("#caseSlot") as HTMLElement;
-const patternInput = document.querySelector("#pattern") as HTMLInputElement;
-const ignoreInput = document.querySelector("#ignore") as HTMLInputElement;
-const resultsEl = document.querySelector("#results") as HTMLElement;
+const patternSlot = document.querySelector("#patternSlot") as HTMLElement;
+const ignoreSlot = document.querySelector("#ignoreSlot") as HTMLElement;
+const progressSlot = document.querySelector("#progressSlot") as HTMLElement;
+const resultsSlot = document.querySelector("#resultsSlot") as HTMLElement;
 const statusEl = document.querySelector("#status") as HTMLElement;
+let patternValue = "";
+let ignoreValue = "";
 
 const host = connectHost();
 let stopped = false;
@@ -33,6 +40,10 @@ let queryValue = "";
 let useGitignore = true;
 let ignoreDotfiles = false;
 let gitignorePatterns: string[] = [];
+
+let progressHandle: { update: (props: { value: number; label?: string }) => void; dispose: () => void } | null = null;
+let patternField: { update: (props: { value: string }) => void } | null = null;
+let ignoreField: { update: (props: { value: string }) => void } | null = null;
 
 
 let searchHandle: { update: (props: { value: string }) => void; dispose: () => void } | null = null;
@@ -157,20 +168,34 @@ function renderStatus(text: string): void {
   statusEl.textContent = text;
 }
 
+function showProgress(value: number, label: string): void {
+  statusEl.style.display = "none";
+  progressHandle?.dispose();
+  progressHandle = mountProgress(progressSlot, { value, label });
+  progressSlot.style.display = "";
+}
+
+function hideProgress(): void {
+  progressHandle?.dispose();
+  progressHandle = null;
+  progressSlot.style.display = "none";
+  statusEl.style.display = "";
+}
+
 function renderEmpty(message: string): void {
   for (const h of rowButtonHandles) h.dispose();
   rowButtonHandles.clear();
-  resultsEl.className = "results empty";
-  resultsEl.replaceChildren();
+  resultsSlot.className = "results empty";
+  resultsSlot.replaceChildren();
   stateHandle?.dispose();
-  stateHandle = mountEmpty(resultsEl, { title: message });
+  stateHandle = mountEmpty(resultsSlot, { title: message });
 }
 
 function ensureResultsTable(): HTMLTableSectionElement {
-  let body = resultsEl.querySelector("tbody");
+  let body = resultsSlot.querySelector("tbody");
   if (body) return body;
 
-  resultsEl.className = "results";
+  resultsSlot.className = "results";
   const table = document.createElement("table");
   const head = document.createElement("thead");
   const headerRow = document.createElement("tr");
@@ -183,7 +208,7 @@ function ensureResultsTable(): HTMLTableSectionElement {
   head.append(headerRow);
   body = document.createElement("tbody");
   table.append(head, body);
-  resultsEl.replaceChildren(table);
+  resultsSlot.replaceChildren(table);
   return body;
 }
 
@@ -203,10 +228,36 @@ function mountIconButton(root: HTMLElement, svgHtml: string, title: string, onCl
   };
 }
 
+function sanitizeText(text: string): Node[] {
+  const nodes: Node[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const code = text.charCodeAt(i);
+    // Non-printable: control characters except tab, plus DEL (0x7F)
+    if ((code < 0x20 && code !== 0x09) || code === 0x7F) {
+      const span = document.createElement("span");
+      span.className = "non-printable";
+      span.textContent = "\uFFFD";
+      span.title = `Non-printable character (U+${code.toString(16).toUpperCase().padStart(4, "0")})`;
+      nodes.push(span);
+      i++;
+    } else {
+      let j = i + 1;
+      while (j < text.length) {
+        const c2 = text.charCodeAt(j);
+        if ((c2 < 0x20 && c2 !== 0x09) || c2 === 0x7F) break;
+        j++;
+      }
+      nodes.push(document.createTextNode(text.slice(i, j)));
+      i = j;
+    }
+  }
+  return nodes;
+}
+
 function addResultRow(filePath: string, lineNumber: number, lineText: string, start: number, length: number, query: string): void {
   const trimmedLine = lineText.trimStart();
   const leadingWhitespace = lineText.length - trimmedLine.length;
-  // Adjust match position relative to the trimmed line
   const adjustedStart = Math.max(0, start - leadingWhitespace);
   const adjustedLength = Math.min(length, trimmedLine.length - adjustedStart);
 
@@ -247,10 +298,10 @@ function addResultRow(filePath: string, lineNumber: number, lineText: string, st
   const matchLine = document.createElement("div");
   matchLine.className = "match-line";
   if (windowStart > 0) matchLine.append(document.createTextNode("…"));
-  matchLine.append(document.createTextNode(beforeText));
+  for (const node of sanitizeText(beforeText)) matchLine.append(node);
   const highlight = document.createElement("span");
   highlight.className = "highlight";
-  highlight.textContent = trimmedLine.slice(adjustedStart, adjustedStart + displayedMatchLength);
+  for (const node of sanitizeText(trimmedLine.slice(adjustedStart, adjustedStart + displayedMatchLength))) highlight.append(node);
   matchLine.append(highlight);
   if (matchTruncated) {
     const truncatedMarker = document.createElement("span");
@@ -259,14 +310,13 @@ function addResultRow(filePath: string, lineNumber: number, lineText: string, st
     truncatedMarker.title = `Full match is ${adjustedLength} characters long`;
     matchLine.append(truncatedMarker);
   }
-  matchLine.append(document.createTextNode(afterText));
+  for (const node of sanitizeText(afterText)) matchLine.append(node);
   if (windowEnd < trimmedLine.length) matchLine.append(document.createTextNode("…"));
   matchCell.append(matchLine);
 
   const actionsCell = document.createElement("td");
   actionsCell.style.width = "70px";
   actionsCell.style.padding = "2px 4px";
-
 
   const addBtn = mountIconButton(actionsCell,
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
@@ -356,7 +406,7 @@ async function walkDirectory(
       await walkDirectory(relativePath, patterns, ignorePatterns, expression);
     } else if (entry.kind === "file" && matchesPattern(entry.name, patterns)) {
       await searchFile(relativePath, expression);
-      if (searchedFiles % 10 === 0) renderStatus(progressText());
+      if (searchedFiles % 10 === 0) showProgress(Math.min(searchedFiles % 100, 100), progressText());
     }
   }
 }
@@ -383,8 +433,8 @@ async function runSearch(): Promise<void> {
     return;
   }
 
-  const patterns = patternInput.value.split(",").map((pattern) => pattern.trim()).filter(Boolean);
-  const ignorePatterns = ignoreInput.value.split(",").map((pattern) => pattern.trim()).filter(Boolean);
+  const patterns = patternValue.split(",").map((pattern) => pattern.trim()).filter(Boolean);
+  const ignorePatterns = ignoreValue.split(",").map((pattern) => pattern.trim()).filter(Boolean);
   const flags = caseValue ? "g" : "gi";
   let expression: RegExp;
   try {
@@ -399,10 +449,11 @@ async function runSearch(): Promise<void> {
   skippedFiles = 0;
   skippedDirectories = 0;
   matchCount = 0;
-  resultsEl.className = "results empty";
-  resultsEl.replaceChildren();
+  resultsSlot.className = "results empty";
+  resultsSlot.replaceChildren();
   stateHandle?.dispose();
-  stateHandle = mountSpinner(resultsEl, { label: "Searching files" });
+  stateHandle = mountSpinner(resultsSlot, { label: "Searching files" });
+  showProgress(0, "Searching files");
   setSearchControls(true);
 
   await loadGitignore();
@@ -410,6 +461,7 @@ async function runSearch(): Promise<void> {
 
   stateHandle?.dispose();
   stateHandle = null;
+  hideProgress();
 
   if (stopped) {
     renderStatus(`Stopped. ${matchCount} matches in ${searchedFiles} files; ${skippedFiles + skippedDirectories} skipped.`);
@@ -432,6 +484,9 @@ host.onReady((context) => {
     return;
   }
   mounted = true;
+  const themeStyle = document.createElement("style");
+  themeStyle.textContent = GUEST_UI_LOOK_CSS;
+  document.head.appendChild(themeStyle);
 
   projectAvailable = context.directory !== null;
 
@@ -447,15 +502,35 @@ host.onReady((context) => {
     },
   });
 
+  // Include / Exclude text fields
+  patternField = mountTextField(patternSlot, {
+    value: patternValue,
+    placeholder: "e.g. *.ts, *.md (leave blank for all)",
+    onChange: (next) => {
+      patternValue = next;
+      patternField?.update({ value: next });
+    },
+  });
+  ignoreField = mountTextField(ignoreSlot, {
+    value: ignoreValue,
+    placeholder: "e.g. node_modules, .git, *.log, dist/**",
+    onChange: (next) => {
+      ignoreValue = next;
+      ignoreField?.update({ value: next });
+    },
+  });
+
   // Buttons
   searchBtn = mountButton(searchBtnSlot, {
     label: "Search",
     variant: "default",
+    size: "sm",
     onClick: () => void runSearch(),
   });
   stopBtn = mountButton(stopBtnSlot, {
     label: "Stop",
     variant: "destructive",
+    size: "sm",
     disabled: true,
     onClick: () => {
       stopped = true;
@@ -466,6 +541,7 @@ host.onReady((context) => {
   clearBtn = mountButton(clearBtnSlot, {
     label: "Clear",
     variant: "ghost",
+    size: "sm",
     onClick: () => {
       renderEmpty("No results yet. Enter a search term and click Search.");
       matchCount = 0;
@@ -475,7 +551,7 @@ host.onReady((context) => {
   });
 
   // Toggles
-  regexHandle = mountCheckbox(regexSlot, {
+  regexHandle = mountSwitch(regexSlot, {
     label: "Regex",
     checked: regexValue,
     onChange: (next) => {
@@ -484,7 +560,7 @@ host.onReady((context) => {
     },
   });
 
-  caseHandle = mountCheckbox(caseSlot, {
+  caseHandle = mountSwitch(caseSlot, {
     label: "Case sensitive",
     checked: caseValue,
     onChange: (next) => {
@@ -497,7 +573,7 @@ host.onReady((context) => {
   const gitignoreSlot = document.querySelector("#gitignoreSlot") as HTMLElement;
   const dotfilesSlot = document.querySelector("#dotfilesSlot") as HTMLElement;
 
-  gitignoreHandle = mountCheckbox(gitignoreSlot, {
+  gitignoreHandle = mountSwitch(gitignoreSlot, {
     label: "Use .gitignore",
     checked: useGitignore,
     onChange: (next) => {
@@ -506,7 +582,7 @@ host.onReady((context) => {
     },
   });
 
-  dotfilesHandle = mountCheckbox(dotfilesSlot, {
+  dotfilesHandle = mountSwitch(dotfilesSlot, {
     label: "Ignore dotfiles",
     checked: ignoreDotfiles,
     onChange: (next) => {
@@ -527,8 +603,8 @@ host.onDirectory((directory) => {
 const onEnter = (event: KeyboardEvent) => {
   if (event.key === "Enter") void runSearch();
 };
-patternInput.addEventListener("keydown", onEnter);
-ignoreInput.addEventListener("keydown", onEnter);
+patternSlot.addEventListener("keydown", onEnter);
+ignoreSlot.addEventListener("keydown", onEnter);
 searchFieldSlot.addEventListener("keydown", onEnter);
 
 

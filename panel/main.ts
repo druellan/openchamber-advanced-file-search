@@ -6,7 +6,6 @@ import {
   mountCheckbox,
   mountEmpty,
   mountSearchField,
-  mountSpinner,
   mountSwitch,
   mountTextField,
   mountProgress,
@@ -492,10 +491,10 @@ async function runSearch(): Promise<void> {
   skippedFiles = 0;
   skippedDirectories = 0;
   matchCount = 0;
-  resultsSlot.className = "results empty";
+  resultsSlot.className = "results";
   resultsSlot.replaceChildren();
   stateHandle?.dispose();
-  stateHandle = mountSpinner(resultsSlot, { label: "Searching files" });
+  stateHandle = null;
   showProgress(0, "Searching files");
   setSearchControls(true);
 

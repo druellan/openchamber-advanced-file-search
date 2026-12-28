@@ -24,8 +24,8 @@
     .file-path { font-weight: 500; color: var(--oc-fg, #111); max-width: 220px; }
     .file-path > div:first-child { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .file-path > div:last-child { font-family: var(--oc-mono, monospace); font-size: 11px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .match-line { width: 100%; min-width: 0; font-family: var(--oc-mono, monospace); font-size: 13px; line-height: 1.5; color: var(--oc-fg, #111); background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .line-num { color: var(--oc-muted, #777); font-family: var(--oc-mono, monospace); font-size: 13px; padding-right: 6px; user-select: none; }
+    .match-line { width: 100%; min-width: 0; font-family: var(--oc-mono, monospace); font-size: 1em; line-height: 1.5; color: var(--oc-fg, #111); background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .line-num { color: var(--oc-muted, #777); font-family: var(--oc-mono, monospace); font-size: 1em; padding-right: 6px; user-select: none; }
     .highlight { background: var(--oc-primary, #ffeb3b); color: var(--oc-primary-fg, #000); font-weight: 600; border-radius: 2px; padding: 0 2px; }
     .match-truncated { color: var(--oc-muted, #777); font-style: italic; }
     .syntax-keyword { color: var(--oc-syntax-keyword, var(--oc-primary, #8250df)); }
@@ -41,6 +41,13 @@
     .search-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .pattern-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
     .toggle-row { display: flex; gap: 20px; align-items: center; }
+    .results td.actions-cell {
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+
     .icon-btn {
       background: none;
       border: none;

@@ -358,8 +358,8 @@ function addResultRow(filePath: string, lineNumber: number, lineText: string, st
   matchCell.append(matchLine);
 
   const actionsCell = document.createElement("td");
+  actionsCell.className = "actions-cell";
   actionsCell.style.width = "70px";
-  actionsCell.style.padding = "2px 4px";
 
   const addBtn = mountIconButton(actionsCell,
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
